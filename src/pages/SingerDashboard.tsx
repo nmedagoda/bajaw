@@ -315,19 +315,22 @@ const SingerDashboard: React.FC = () => {
         body: {
           noviceAudio: noviceBase64,
           professionalAudio: professionalBase64,
-          sampleRate: noviceAudioBuffer.sampleRate,
+          sampleRate: targetSampleRate,
           isPCM: true
         }
       });
 
       if (error) {
         console.log('Enhanced analysis failed, trying basic analysis');
+        // The basic analyzer expects the original encoded audio, not raw PCM.
+        const [noviceEncodedAudio, professionalEncodedAudio] = await Promise.all([
+          audioToBase64(noviceUrl),
+          audioToBase64(professionalUrl)
+        ]);
         const fallbackResult = await supabase.functions.invoke('analyze-audio', {
           body: {
-            noviceAudio: noviceBase64,
-            professionalAudio: professionalBase64,
-            sampleRate: noviceAudioBuffer.sampleRate,
-            isPCM: true
+            noviceAudio: noviceEncodedAudio,
+            professionalAudio: professionalEncodedAudio
           }
         });
         if (fallbackResult.error) throw fallbackResult.error;

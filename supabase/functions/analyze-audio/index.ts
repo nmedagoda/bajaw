@@ -274,7 +274,12 @@ function decodeAudioBuffer(base64: string): Float32Array {
     const maxBytes = 10 * 1024 * 1024; // 10MB max
     const processLength = Math.min(binaryLength, maxBytes);
     const maxBase64Length = Math.floor((processLength * 4) / 3);
-    const truncatedBase64 = base64.substring(0, maxBase64Length);
+    // atob requires complete four-character base64 groups. Truncating at an
+    // arbitrary byte estimate caused the fallback analysis to fail on large files.
+    const alignedBase64Length = maxBase64Length - (maxBase64Length % 4);
+    const truncatedBase64 = binaryLength > maxBytes
+      ? base64.substring(0, alignedBase64Length)
+      : base64;
     
     const binaryString = atob(truncatedBase64);
     console.log(`Decoded binary string: ${binaryString.length} bytes`);
