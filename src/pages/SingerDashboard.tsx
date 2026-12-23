@@ -15,6 +15,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/ui/use-toast";
 import { Mic, FileAudio, ExternalLink, BarChart3, Loader2, FileText } from "lucide-react";
+import {
+  SHARED_PERFORMANCE_EXAMPLE_IDS,
+  getDefaultPerformanceId,
+  orderPerformancesWithExamples,
+} from "@/lib/performanceExamples";
 
 interface UploadedSongRow {
   id: string;
@@ -98,19 +103,19 @@ const SingerDashboard: React.FC = () => {
       
       const { data, error } = await query.order("created_at", { ascending: false });
       
-      // Also load the featured komaliya example for all users (if not already included)
+      // Load shared examples for every signed-in user, without duplicating a user's own rows.
       const { data: exampleData } = await supabase
         .from("uploaded_songs")
         .select("id, song_title, recorded_song_url, original_song_url, original_singer_name, created_at, singer_id")
-        .eq("id", "e9aff01f-cfc6-457e-9ca9-3099c23eef01")
-        .single();
+        .in("id", SHARED_PERFORMANCE_EXAMPLE_IDS);
       
       if (!error && data) {
-        // Fetch singer names for admin users
-        let songsWithSingers = data;
-        
+        const songsById = new Map<string, UploadedSongRow>();
+        [...data, ...(exampleData ?? [])].forEach((song) => songsById.set(song.id, song));
+        let allSongs = orderPerformancesWithExamples(Array.from(songsById.values()));
+
         if (isAdmin) {
-          const singerIds = [...new Set(data.map(s => s.singer_id).filter(Boolean))];
+          const singerIds = [...new Set(allSongs.map(s => s.singer_id).filter(Boolean))] as string[];
           if (singerIds.length > 0) {
             const { data: profiles } = await supabase
               .from('public_profiles')
@@ -118,29 +123,15 @@ const SingerDashboard: React.FC = () => {
               .in('id', singerIds);
             
             const profileMap = new Map(profiles?.map(p => [p.id, p.full_name]) || []);
-            songsWithSingers = data.map(song => ({
+            allSongs = allSongs.map(song => ({
               ...song,
               singer_name: profileMap.get(song.singer_id) || 'Unknown'
             }));
           }
         }
         
-        // Add example if not already in list
-        const hasExample = songsWithSingers.some(s => s.id === 'e9aff01f-cfc6-457e-9ca9-3099c23eef01');
-        let allSongs: any[] = (exampleData && !hasExample) ? [{ ...exampleData }, ...songsWithSingers] : songsWithSingers;
-        
-        // Add singer name to example if admin
-        if (isAdmin && exampleData && !hasExample && exampleData.singer_id) {
-          const { data: exampleProfile } = await supabase
-            .from('public_profiles')
-            .select('full_name')
-            .eq('id', exampleData.singer_id)
-            .single();
-          allSongs[0].singer_name = exampleProfile?.full_name || 'Unknown';
-        }
-        
         setSongs(allSongs);
-        if (allSongs.length > 0) setSelectedId(allSongs[0].id);
+        setSelectedId(getDefaultPerformanceId(allSongs));
       }
     };
     load();
@@ -471,7 +462,7 @@ const SingerDashboard: React.FC = () => {
                   </SelectTrigger>
                   <SelectContent>
                     {songs.map((s) => {
-                      const isFeatured = s.id === 'e9aff01f-cfc6-457e-9ca9-3099c23eef01';
+                      const isFeatured = SHARED_PERFORMANCE_EXAMPLE_IDS.includes(s.id);
                       return (
                         <SelectItem key={s.id} value={s.id}>
                           {s.song_title}
