@@ -1,6 +1,22 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 
+/*
+Accepts JSON with noviceAudio and professionalAudio as Base64-encoded audio.
+Supports CORS and handles OPTIONS requests.
+Decodes WAV/MP3-style binary data as 16-bit PCM, limiting processing to roughly 30 seconds.
+Extracts:
+  Vocal pitch using autocorrelation.
+  Rhythm onset patterns.
+  Acoustic features such as RMS energy, zero-crossing rate, spectral centroid, rolloff, and bandwidth.
+  Compares the recordings using:
+  Dynamic Time Warping for pitch accuracy.
+  Onset timing and interval similarity for rhythm accuracy.
+  Euclidean acoustic feature similarity.
+  Variance and spectral similarity as a proxy for emotional expression.
+  Returns scores in the 0–1 range, plus raw pitch data for visualization.
+*/
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
