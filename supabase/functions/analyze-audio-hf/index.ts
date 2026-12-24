@@ -1,6 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 
+/*
+analyze-audio-hf is the primary, enhanced local audio comparison function. 
+Despite the hf name, it does not currently call Hugging Face or any external AI model.
+It:
+  Receives raw 32-bit PCM audio encoded as Base64.
+  Downsamples both recordings to 22,050 Hz in the browser.
+  Extracts pitch, spectral features, and rhythm onset intervals.
+  Compares recordings using:
+  Dynamic Time Warping for pitch and rhythm.
+  RMS, zero-crossing rate, and spectral-centroid correlation for timbre.
+  Dynamic range and spectral variance for an emotion-expression proxy.
+  Returns pitch, rhythm, timbre, emotion scores, and pitch visualization data.
+*/
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
